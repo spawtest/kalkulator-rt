@@ -136,7 +136,7 @@ rsync(true);
 if(('serviceWorker' in navigator) && (location.protocol==='https:' || location.hostname==='localhost')){ try{ navigator.serviceWorker.register('sw.js'); }catch(e){} }
 function calc(){ const R = $('res'); if(!$('tech').value){ R.innerHTML = '<span class="e">Wybierz technikę prześwietlania, a następnie pozostałe parametry.</span>'; return; }
   const num = (i) => bNum($(i).value), r = rtCalc({tc:$('tech').value, od:num('od'), t:num('gr'), L:num('L'), cls:$('kl').value, film:$('film').value, src:S[$('src').value], date:$('dt').value, fm:Fman ? 'r' : 'n', F:num('F'), nm:Nman ? 'r' : 'n', N:$('Nr').value, cz:Zman ? num('cz') : null});
-  if(!Fman) $('F').value = r.Fd!=null ? r.Fd : ''; if(!Zman) $('cz').value = r.cz!=null ? r.cz : ''; if(!Nman) $('Nr').value = (r.Nd!=null && r.Nd!=='') ? r.Nd : '';
+  const ae = document.activeElement; if(!Fman && ae!==$('F')) $('F').value = r.Fd!=null ? r.Fd : ''; if(!Zman && ae!==$('cz')) $('cz').value = r.cz!=null ? r.cz : ''; if(!Nman && ae!==$('Nr')) $('Nr').value = (r.Nd!=null && r.Nd!=='') ? r.Nd : '';
   if(r.err){ R.innerHTML = '<span class="e">'+r.err+'</span>'; return; }
   const f1 = (v) => (Math.round(v*10)/10).toString().replace('.',','), tc = r.tc, x = r.src, q = r.iqi, w = r.w;
   const row = (k, v, n) => '<tr><th>'+k+'</th><td>'+v+'</td><td class="n">'+(n||'')+'</td></tr>';
@@ -148,7 +148,7 @@ function calc(){ const R = $('res'); if(!$('tech').value){ R.innerHTML = '<span 
     + row('SFD (źródło–błona)', '<b>'+f1(r.F)+' mm</b>', r.manF ? 'wpisana ręcznie; domyślnie '+f1(r.Fd)+' mm' : tc==='o' ? 'domyślnie Ø zewnętrzna' : tc==='c' ? 'domyślnie Ø/2 (źródło w osi rury)' : 'SFD = f + b'+(r.finfo ? '; '+r.finfo : ''))
     + row('Film AGFA', r.film, '') + row('Czułość na kalkulatorze', String(r.cz).replace('.',','), r.auto ? 'automatyczna' : 'ręczna')
     + '</tbody></table>' + (w.length ? '<div class="w"><b>Uwagi:</b><ul>'+w.map((z) => '<li>'+z+'</li>').join('')+'</ul></div>' : ''); }
-['tech','od','odl','gr','grl','L','kl','src','film','dt'].forEach((i) => $(i).addEventListener('input', () => { Fman = false; Nman = false; Zman = false; })); $('F').addEventListener('input', () => { Fman = $('F').value!==''; }); $('Nr').addEventListener('input', () => { Nman = $('Nr').value!==''; }); $('cz').addEventListener('input', () => { Zman = $('cz').value!==''; }); $('cz').addEventListener('input', () => { Zman = $('cz').value!==''; });
+['tech','od','odl','gr','grl','L','kl','src','film','dt'].forEach((i) => $(i).addEventListener('input', () => { Fman = false; Nman = false; Zman = false; })); $('F').addEventListener('input', () => { Fman = $('F').value!==''; }); $('Nr').addEventListener('input', () => { Nman = $('Nr').value!==''; }); $('cz').addEventListener('input', () => { Zman = $('cz').value!==''; }); ['F','Nr','cz'].forEach((i) => $(i).addEventListener('blur', () => { if($(i).value==='') calc(); }));
 
 $('tech').addEventListener('input', () => { $('od').value = ''; $('gr').value = ''; $('L').value = '400'; $('F').value = ''; $('Nr').value = ''; fillOD(); $('odl').value = ''; $('grl').value = ''; fillOD(); schFill(); calc(); });
 const DNS = [6,8,10,15,20,25,32,40,50,65,80,90,100,125,150,200,250,300,350,400,450,500,550,600,650,700,750,800,850,900];
