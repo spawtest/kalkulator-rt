@@ -27,6 +27,8 @@ body::before{content:'';position:fixed;inset:0;z-index:3;pointer-events:none;bac
 <script>
 // ===== RT core (wspólny dla kalkulatora i aplikacji) =====
 function bFix(od){ const T = [[168.3,13],[219.1,17],[273,22],[323.9,25]]; for(const q of T) if(Math.abs(od - q[0]) < 1) return q[1]; return 0; }
+// Podział obwodu na paski: stałe długości (bFix) i paski 40 cm dotyczą podziału standardowego; gdy ekspozycji jest więcej, odcinki równe = obwód / liczba ekspozycji (zaokr. do 1 cm), różnicę koryguje ostatni odcinek (do 0).
+function bSeg(od, Nn){ const C = Math.PI*od/10, f = bFix(od), bd = []; let K, st = 0; if(f && Nn <= Math.max(1, Math.round(C/f))){ K = Math.max(1, Math.round(C/f)); st = f; } else if(od>500 && Nn <= Math.ceil(C/40 - 1e-9)){ K = Math.ceil(C/40 - 1e-9); st = 40; } else K = Math.max(Nn, Math.ceil(C/40 - 1e-9)); if(!st){ st = Math.max(1, Math.round(C/K)); if((K-1)*st >= Math.round(C)) st = Math.max(1, Math.floor(C/K)); } for(let k = 0; k <= K; k++) bd.push(k===K ? 0 : k*st); return {K, s:st, bd}; }
 const RT_MODEL = {se:[1.67337675,0.04773045,0.8044876,0.0856778,-0.40112465,-0.10907609], ir:[1.47548459,0.0514827]};
 const RT_SRC0 = () => [];
 const RT_READ = [["D5",3,500,50.0,4.5],["D5",5,500,50.0,4.5],["D5",8,500,50.0,4.5],["D5",10,500,50.0,4.5],["D5",12,500,50.0,4.5],["D5",15,500,50.0,4.5],["D5",20,500,50.0,4],["D5",25,500,50.0,4],["D5",30,500,50.0,4],["D5",35,500,50.0,4],["D5",40,500,50.0,4],["D4",3,500,50.0,3],["D4",5,500,50.0,3],["D4",10,500,50.0,3],["D4",15,500,50.0,3],["D4",20,500,50.0,2.5],["D4",30,500,50.0,2.5],["D4",40,500,50.0,2.5],["D5",8,76,50.0,4.5],["D5",8,150,50.0,4.5],["D5",8,250,50.0,4],["D5",8,400,50.0,4],["D5",8,600,50.0,4],["D5",8,800,50.0,4],["D5",8,1000,50.0,3.5],["D5",8,1200,50.0,3.5],["D5",15,76,50.0,4.5],["D5",15,150,50.0,4.5],["D5",15,250,50.0,4],["D5",15,400,50.0,4],["D5",15,600,50.0,4],["D5",15,800,50.0,4],["D5",15,1000,50.0,3.5],["D5",15,1200,50.0,3.5],["D4",8,76,50.0,3],["D4",8,300,50.0,2.5],["D4",8,700,50.0,2],["D4",8,1200,50.0,2],["D4",15,76,50.0,3],["D4",15,300,50.0,2.5],["D4",15,700,50.0,2],["D4",15,1200,50.0,2],["D5",15,500,10.0,3],["D5",15,500,20.0,3.5],["D5",15,500,30.0,3.5],["D5",15,500,40.0,3.5],["D4",15,500,15.0,2],["D4",15,500,30.0,2],["D5",15,500,100,4],["D5",20,500,100,4],["D5",25,500,100,3.5],["D5",30,500,100,3.5],["D5",35,500,100,3.5]];
@@ -55,6 +57,8 @@ function bIqi(tc, cls, w, izo){
 }
 
 
+// Rodzaj wzorca pręcikowego wg ISO 19232-1: zestawy 6FEEN (W6–W12), 10FEEN (W10–W16), 13FEEN (W13–W19); gdy wymagany pręcik jest w dwóch zestawach – oba.
+function bIqiSet(W){ const Z = [['1FEEN',1,7],['6FEEN',6,12],['10FEEN',10,16],['13FEEN',13,19]]; let o = Z.filter((z) => W>=z[1] && W<=z[2] && z[0]!=='1FEEN'); if(!o.length) o = Z.filter((z) => W>=z[1] && W<=z[2]); return o.map((z) => z[0]); }
 function rtCalc(inp){
   const x = inp.src, w = [], f1 = (v) => (Math.round(v*10)/10).toString().replace('.',',');
   const A = x ? bRtAct(x, inp.date) : null;
@@ -99,9 +103,9 @@ function rtCalc(inp){
   if(g<3 || g>40) w.push('grubość prześwietlana poza zakresem kalibracji (3–40 mm)'); if(F<76 || F>1200) w.push('odległość poza zakresem kalibracji (76–1200 mm)'); if(A<5) w.push('bardzo mała aktywność źródła'); if(A>100) w.push('aktywność powyżej 100 Ci'); if(!se) w.push('Ir-192: model oparty na niewielu odczytach – wynik orientacyjny'); if(auto && Au<10) w.push('mała aktywność – sprawdź czułość na kalkulatorze');
   const bR = (tc==='e' || tc==='x') ? od : t;
   let odc = '', odcN = '', odcL = [];
-  if(tc!=='p'){ const Nn = parseInt(nexp, 10), C = Math.PI*od/10; if(Nn>0 && C>0){ const K = bFix(od) ? Math.max(1, Math.round(C/bFix(od))) : od>500 ? Math.ceil(C/40 - 1e-9) : Math.max(Nn, Math.ceil(C/40 - 1e-9)), bd = []; for(let i = 0; i <= K; i++) bd.push(i===K ? 0 : i*(bFix(od) || (od>500 ? 40 : Math.ceil(C/K - 1e-9))));
+  if(tc!=='p'){ const Nn = parseInt(nexp, 10), C = Math.PI*od/10; if(Nn>0 && C>0){ const sg = bSeg(od, Nn), K = sg.K, bd = sg.bd;
       odcL = (tc==='e' || tc==='x') ? bd.slice(0, K).map((s, i) => String.fromCharCode(65+i)) : bd.slice(0, K).map((s, i) => s+'-'+bd[i+1]); odc = (tc==='e' || tc==='x') ? odcL.join(', ') : odcL.join(', ').replace(/-/g,'–'); const mx = Math.max.apply(null, bd.slice(0, K).map((s, i) => (i===K-1 ? Math.round(C) : bd[i+1]) - s));
-      const pl = (n, a1, a2, a5) => n===1 ? a1 : (n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20)) ? a2 : a5; odcN = 'obwód π·Ø = '+f1(C)+' cm, '+K+' '+pl(K, 'odcinek', 'odcinki', 'odcinków')+' po '+(bFix(od) || (od>500 ? 40 : Math.ceil(C/K - 1e-9)))+' cm, ostatni '+(Math.round(C)-(K-1)*(bFix(od) || (od>500 ? 40 : Math.ceil(C/K - 1e-9))))+' cm'+(K>Nn ? '; odcinek na jednym filmie nie może przekraczać 40 cm, więc '+Nn+' '+(Nn===1 ? 'ekspozycja obejmuje' : (Nn<5 ? 'ekspozycje obejmują' : 'ekspozycji obejmuje'))+' '+K+' '+pl(K, 'pasek filmu', 'paski filmu', 'pasków filmu') : ''); } }
+      const pl = (n, a1, a2, a5) => n===1 ? a1 : (n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20)) ? a2 : a5; odcN = 'obwód π·Ø = '+f1(C)+' cm, '+K+' '+pl(K, 'odcinek', 'odcinki', 'odcinków')+(sg.s ? ' po '+sg.s+' cm, ostatni '+(Math.round(C)-(K-1)*sg.s)+' cm' : ' po ok. '+f1(C/K)+' cm (obwód podzielony równo na liczbę ekspozycji)')+(K>Nn ? '; odcinek na jednym filmie nie może przekraczać 40 cm, więc '+Nn+' '+(Nn===1 ? 'ekspozycja obejmuje' : (Nn<5 ? 'ekspozycje obejmują' : 'ekspozycji obejmuje'))+' '+K+' '+pl(K, 'pasek filmu', 'paski filmu', 'pasków filmu') : ''); } }
   if(tc==='e' || tc==='x') odcN = '';
   if(ex && ellOK && !manN){ const Lt = (n) => Array.from({length:n}, (_, i) => String.fromCharCode(65+i)).join(', '); odc = 'elipsa: '+Lt(2)+' &nbsp;|&nbsp; prostopadle: '+Lt(Nx); nexpTxt = '2 (elipsa) lub '+Nx+' (prostopadle)'; }
   const reason = Cx>2 ? 'π·De/(2·(De−2t)) = '+Cs+' &gt; 2' : t>8 ? 'grubość ścianki &gt; 8 mm' : 'Ø &gt; 100 mm';
@@ -147,7 +151,7 @@ function calc(){ const R = $('res'); if(!$('tech').value){ R.innerHTML = '<span 
     + row('Aparat / źródło', x.apar+(x.nr ? ' nr '+x.nr : '')+' ('+x.izo+')', '') + row('Aktywność źródła', '<span class="act">'+f1(r.A)+' Ci</span>', 'na dzień badania ('+r.date+')')
     + odpis + row('Grubość ścianki', f1(r.t)+' mm', '') + row('Grubość prześwietlana', f1(r.g)+' mm', r.two ? '2 ścianki' : '1 ścianka')
     + row('SFD (źródło–błona)', '<b>'+f1(r.F)+' mm</b>', r.manF ? 'wpisana ręcznie; domyślnie '+f1(r.Fd)+' mm' : tc==='o' ? 'domyślnie Ø zewnętrzna' : tc==='c' ? 'domyślnie Ø/2 (źródło w osi rury)' : 'SFD = f + b'+(r.finfo ? '; '+r.finfo : ''))
-    + row('Film AGFA', r.film, '') + row('Czułość na kalkulatorze', String(r.cz).replace('.',','), r.auto ? 'automatyczna' : 'ręczna')
+    + (q ? row('Wzorzec pręcikowy', '<b>'+bIqiSet(q.W).join(' lub ')+'</b>', 'wymagany pręcik <b>W'+q.W+'</b> (tabl. '+q.tab+', wzorzec po stronie '+(q.side==='F' ? 'błony' : 'źródła')+')'+(q.fewer ? '; wyjątek pkt 6.9 ISO 17636-1 ('+x.izo+'): dopuszczalny W'+(q.W-q.fewer)+' – wpisać w sprawozdaniu' : '')) : '') + row('Film AGFA', r.film, '') + row('Czułość na kalkulatorze', String(r.cz).replace('.',','), r.auto ? 'automatyczna' : 'ręczna')
     + '</tbody></table>' + (w.length ? '<div class="w"><b>Uwagi:</b><ul>'+w.map((z) => '<li>'+z+'</li>').join('')+'</ul></div>' : ''); }
 ['tech','od','odl','gr','grl','L','kl','src','film','dt'].forEach((i) => $(i).addEventListener('input', () => { Fman = false; Nman = false; Zman = false; })); $('F').addEventListener('input', () => { Fman = $('F').value!==''; }); $('Nr').addEventListener('input', () => { Nman = $('Nr').value!==''; }); $('cz').addEventListener('input', () => { Zman = $('cz').value!==''; }); ['F','Nr','cz'].forEach((i) => $(i).addEventListener('blur', () => { if($(i).value==='') calc(); }));
 
